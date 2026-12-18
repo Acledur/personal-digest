@@ -1,0 +1,11 @@
+- Physics & mathematics: quantum mechanics, theoretical physics, cosmology, calculus, foundations
+- Consciousness & neuroscience: cognitive science, neural complexity, computational theories of mind
+- AI & computer science: LLMs, machine learning, neural networks, evolutionary algorithms, programming
+- Philosophy: epistemology, metaphysics, philosophy of mind, Kant, philosophy of science
+- Science & technology: fundamental discoveries, emerging technologies, breakthroughs
+- Biology & evolution: evolutionary theory, genetics, complexity, computational biology
+- Theology & metaphysics: religious philosophy, existential questions, esoteric and occult traditions
+- Literature & ideas: science fiction, speculative fiction, William Blake, challenging literature
+- Complex systems: emergence, cellular automata, information theory, systems thinking
+- Knowledge & reality: intelligence, perception, existence, mathematics and the structure of reality
+Prefer challenging, original, thought-provoking work over superficial news, pop-science recaps and tech hype.

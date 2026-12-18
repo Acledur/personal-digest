@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>My Digest</title>
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#070b14;--card:#0e1524;--line:#22304d;--ink:#dce6f7;--soft:#8595b3;--cyan:#38e1ff;--lime:#b6f36a;--mono:'JetBrains Mono',monospace}
+body{margin:0 auto;max-width:68rem;padding:1rem;color:var(--ink);font:1rem/1.6 'IBM Plex Sans',system-ui,sans-serif;background:var(--bg) linear-gradient(#38e1ff0a 1px,transparent 1px) 0 0/100% 32px}
+h1{font:700 1.8rem var(--mono);margin:.5rem 0;color:var(--cyan);text-shadow:0 0 18px #38e1ff66}h1::before{content:'> ';color:var(--lime)}
+nav{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:.4rem;padding:.6rem 0;background:var(--bg);border-bottom:1px solid var(--line)}
+button,select{font:.8rem var(--mono);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:.45rem .8rem;cursor:pointer}
+button:hover,select:hover{border-color:var(--cyan)}:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+button[aria-pressed=true]{background:var(--cyan);border-color:var(--cyan);color:var(--bg);font-weight:700}
+#refresh{border-color:var(--lime);color:var(--lime)}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));gap:1rem}
+article{background:var(--card);border:1px solid var(--line);border-top:2px solid var(--cyan);border-radius:6px;padding:1rem;overflow-wrap:anywhere}
+article:hover{box-shadow:0 0 22px #38e1ff22}article.read{border-top-color:var(--line)}.read h2 a{color:var(--soft)}
+h2{font-size:1.1rem;line-height:1.35;margin:0 0 .5rem}h2 a{color:var(--ink);text-decoration:none}h2 a:hover{color:var(--cyan)}a{color:var(--cyan)}
+small{font:.75rem var(--mono);color:var(--soft)}b{color:var(--bg);background:var(--lime);border-radius:3px;padding:0 .35rem}
+li::marker{content:'▸ ';color:var(--cyan)}
+</style></head><body>
+<h1>My Digest</h1>
+<p><button id="refresh">Refresh</button> <small id="status" role="status"></small></p>
+<nav id="tabs"></nav><p><select id="src"></select> <select id="topic"></select></p>
+<main id="list">Loading…</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const safe=u=>/^https?:/.test(u)?esc(u):'#';
+const load=k=>{try{return new Set(JSON.parse(localStorage.getItem(k)))}catch{return new Set}};
+const save=(k,s)=>{try{localStorage.setItem(k,JSON.stringify([...s]))}catch{}};
+const read=load('read'),saved=load('saved');
+let items=[],tab='Today';
+const rank=x=>x.score+(x.source==='Quanta'?1.5:0);
+function render(){
+  $('tabs').innerHTML=['Today','Magazines','Hacker News','Saved'].map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t}</button>`).join('');
+  let l=items.filter(x=>({Today:x.date>Date.now()/1000-172800&&!read.has(x.url),
+    Magazines:x.source!=='Hacker News','Hacker News':x.source==='Hacker News',Saved:saved.has(x.url)})[tab]
+    &&(!$('src').value||x.source===$('src').value)&&(!$('topic').value||x.topic===$('topic').value));
+  if(tab==='Today')l=l.sort((a,b)=>rank(b)-rank(a)).slice(0,7);
+  $('list').innerHTML=l.map(x=>`<article class="${read.has(x.url)?'read':''}">
+    <h2><a href="${safe(x.link||x.url)}" data-open="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></h2>
+    <small>${esc(x.source)}, ${esc(x.topic)}, ${new Date(x.date*1000).toLocaleDateString()}. <b>${esc(x.score)}/10</b></small>
+    <p>${esc(x.summary)}</p><ul>${[].concat(x.ideas||[]).map(i=>`<li>${esc(i)}</li>`).join('')}</ul>
+    <p><small>${esc(x.why)}</small></p>
+    ${x.source==='Hacker News'?`<a href="${safe(x.url)}" target="_blank" rel="noopener">Discussion</a> `:''}
+    <button data-save="${esc(x.url)}">${saved.has(x.url)?'Remove from saved':'Save'}</button>
+    <button data-read="${esc(x.url)}">${read.has(x.url)?'Mark unread':'Mark read'}</button></article>`).join('')||'<p>Nothing here yet. Try another tab or clear the filters.</p>';
+}
+const flip=(set,key,v)=>{set.has(v)?set.delete(v):set.add(v);save(key,set)};
+document.onclick=e=>{const d=e.target.dataset;
+  if(d.tab)tab=d.tab;else if(d.save)flip(saved,'saved',d.save);else if(d.read)flip(read,'read',d.read);
+  else if(d.open){read.add(d.open);save('read',read)}else return;render()};
+$('refresh').onclick=async()=>{
+  let token;try{token=localStorage.getItem('token')}catch{}
+  token=token||prompt('Paste your GitHub token (kept only in this browser)');
+  if(!token)return;
+  const owner=location.hostname.split('.')[0],repo=location.pathname.split('/')[1]||location.hostname;
+  $('status').textContent='Starting…';
+  try{
+    const r=await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows/digest.yml/dispatches`,
+      {method:'POST',headers:{Authorization:'Bearer '+token.trim(),Accept:'application/vnd.github+json'},body:JSON.stringify({ref:'main'})});
+    if(r.ok){try{localStorage.setItem('token',token.trim())}catch{}
+      $('status').textContent='Refresh started. Reload this page in a few minutes.'}
+    else{if([401,403,404].includes(r.status))try{localStorage.removeItem('token')}catch{}
+      $('status').textContent=`GitHub refused (${r.status}). Check the token and press Refresh again.`}
+  }catch{$('status').textContent='Could not reach GitHub. Check your connection and try again.'}
+};
+fetch('data/items.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{items=d;
+  for(const[id,k,label]of[['src','source','All sources'],['topic','topic','All topics']]){
+    $(id).innerHTML=`<option value="">${label}</option>`+[...new Set(d.map(x=>x[k]))].map(v=>`<option>${esc(v)}</option>`).join('');$(id).onchange=render}
+  render()}).catch(()=>$('list').textContent='No digest yet. Run the workflow in GitHub, then reload.');
+</script></body></html>
