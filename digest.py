@@ -98,8 +98,23 @@ def hacker_news(db):
                             f"Post: {clean(h.get('story_text'), 1500)} Comments: {comments}"})
     summarize(new, db)
 
+def hn_top(db):
+    r = requests.get(HN + "search_by_date", headers=UA, timeout=30, params={
+        "tags": "story", "hitsPerPage": 300,
+        "numericFilters": f"created_at_i>{NOW - 172800},points>30"})
+    r.raise_for_status()
+    rows = [{"url": f"https://news.ycombinator.com/item?id={h['objectID']}", "link": h.get("url"),
+             "title": h["title"], "source": "Hacker News", "date": h["created_at_i"],
+             "points": h["points"], "comments": h.get("num_comments") or 0} for h in r.json()["hits"]]
+    rank = lambda x: (x["points"] + 1.5 * x["comments"]) / ((NOW - x["date"]) / 3600 + 2) ** 1.4
+    rows = sorted(rows, key=rank, reverse=True)[:80]
+    out = pathlib.Path("site/data/hn_top.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(rows, ensure_ascii=False))
+    print("hn_top", len(rows), "threads")
+
 db = {x["url"]: x for x in json.loads(DB.read_text())} if DB.exists() else {}
-for step in (magazines, hacker_news):
+for step in (hn_top, magazines, hacker_news):
     try:
         step(db)
     except Exception as e:
